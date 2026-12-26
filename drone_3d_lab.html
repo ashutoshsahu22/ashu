@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelDrone — 3D Virtual Hardware Twin &amp; IoT Controller</title>
+  <link rel="stylesheet" href="drone_3d_lab.css" />
+</head>
+<body>
+  <div class="lab-shell">
+    <!-- Top Header -->
+    <header class="lab-header">
+      <div class="brand-wrap">
+        <div class="status-orb" id="headerOrb"></div>
+        <div>
+          <h1>SentinelDrone <span class="tag-pill">3D Hardware Twin</span></h1>
+          <p class="subtitle">Offline 3D Interactive Model • Orbit / Zoom / Exploded View • Full Wiring, Faults &amp; IoT Command Lab</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a href="index.html" class="nav-link-btn">2D Arena</a>
+        <a href="hardware_lab.html" class="nav-link-btn">2D Schematic</a>
+        <span class="chip chip-state" id="fsmBadge">DISARMED</span>
+        <span class="chip chip-bat" id="headerBatChip">3S: 12.1V (82%)</span>
+        <button type="button" class="hdr-btn" id="btnExportCsv" title="Download recorded telemetry CSV">Export CSV</button>
+        <button type="button" class="hdr-btn" id="btnResetLab">Reset</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Research Workbench -->
+    <div class="lab-grid">
+      <!-- Left Rail: Bus Filter + Inspector + Scenarios -->
+      <aside class="left-rail">
+        <section class="panel-card">
+          <div class="card-head">
+            <span>3D WIRING BUSES</span>
+            <span class="tiny-meta">Filter</span>
+          </div>
+          <div class="bus-legend" id="busLegend">
+            <button type="button" class="bus-btn active" data-bus="ALL"><i class="bdot b-all"></i>All Harnesses</button>
+            <button type="button" class="bus-btn" data-bus="PWR"><i class="bdot b-pwr"></i>Power (12.6V / 5V)</button>
+            <button type="button" class="bus-btn" data-bus="CHG"><i class="bdot b-chg"></i>Dock Charging Path</button>
+            <button type="button" class="bus-btn" data-bus="PWM"><i class="bdot b-pwm"></i>ESC PWM (G4–7)</button>
+            <button type="button" class="bus-btn" data-bus="I2C"><i class="bdot b-i2c"></i>I²C 400kHz (G8–9)</button>
+            <button type="button" class="bus-btn" data-bus="SPI"><i class="bdot b-spi"></i>SPI Flow (G10–13)</button>
+            <button type="button" class="bus-btn" data-bus="UART1"><i class="bdot b-u1"></i>UART1 LiDAR (G17–18)</button>
+            <button type="button" class="bus-btn" data-bus="UART2"><i class="bdot b-u2"></i>UART2 Cam (G15–16)</button>
+            <button type="button" class="bus-btn" data-bus="ADC"><i class="bdot b-adc"></i>ADC1 Sense (G1–2)</button>
+            <button type="button" class="bus-btn" data-bus="GPIO"><i class="bdot b-io"></i>Buzzer / LED (G14/21)</button>
+          </div>
+        </section>
+
+        <!-- Component Inspector -->
+        <section class="panel-card inspector-card">
+          <div class="card-head">
+            <span>3D PART INSPECTOR</span>
+            <span class="status-tag ok" id="inspStatus">ONLINE</span>
+          </div>
+          <div class="insp-title" id="inspTitle">ESP32-S3 DevKitC-1</div>
+          <div class="insp-sub" id="inspRole">Flight Controller MCU • 250 Hz Loop</div>
+          <p class="insp-desc" id="inspDesc">
+            Click any 3D module on the drone (orbit underneath to inspect PMW3901, VL53L1X, LiPo &amp; Pogo Pins).
+          </p>
+          <div class="insp-meta-grid">
+            <div class="meta-cell"><span>PINS</span><strong id="inspPins">GPIO1–21</strong></div>
+            <div class="meta-cell"><span>VOLTAGE</span><strong id="inspVolt">3.3V Logic</strong></div>
+            <div class="meta-cell"><span>BUS</span><strong id="inspBus">I²C/SPI/UART/PWM</strong></div>
+            <div class="meta-cell"><span>LIVE</span><strong id="inspLive">250 Hz OK</strong></div>
+          </div>
+          <button type="button" class="fault-btn" id="btnToggleFault" disabled>Core / Passive Component</button>
+        </section>
+
+        <!-- Research Test Scenarios -->
+        <section class="panel-card">
+          <div class="card-head"><span>RESEARCH SCENARIOS</span></div>
+          <div class="scenario-list">
+            <button type="button" class="scen-btn" data-scen="hover">1. Arm &amp; 3D Auto Hover</button>
+            <button type="button" class="scen-btn" data-scen="intruder">2. Trigger Camera Motion Alert</button>
+            <button type="button" class="scen-btn" data-scen="obstacle">3. Wall &lt; 0.85m (LiDAR Brake)</button>
+            <button type="button" class="scen-btn" data-scen="lowbat">4. Drop Bat to 18% (Auto-RTH)</button>
+            <button type="button" class="scen-btn" data-scen="dockcharge">5. Land &amp; Charge on 3D Dock</button>
+            <button type="button" class="scen-btn scen-warn" data-scen="imufault">6. Fault: Unplug MPU6050</button>
+            <button type="button" class="scen-btn scen-warn" data-scen="tiltcut">7. Safety: &gt;55° Flip Cutoff</button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Center: Interactive 3D Viewport + Controls + Bottom Telemetry Strip -->
+      <main class="center-stage">
+        <div class="viewport-card">
+          <div class="vp-topbar">
+            <div class="vp-views">
+              <button type="button" class="vp-btn active" data-view="iso">Iso</button>
+              <button type="button" class="vp-btn" data-view="top">Top</button>
+              <button type="button" class="vp-btn" data-view="front">Front</button>
+              <button type="button" class="vp-btn" data-view="side">Side</button>
+              <button type="button" class="vp-btn" data-view="bottom">Underbelly</button>
+              <span class="explode-ctrl" title="Separate hardware layers in 3D">
+                Explode
+                <input type="range" id="sldExplode" min="0" max="100" value="0" />
+                <b id="valExplode">0%</b>
+              </span>
+            </div>
+            <div class="vp-toggles">
+              <label class="mini-check"><input type="checkbox" id="chkLabels" checked /> Labels</label>
+              <label class="mini-check"><input type="checkbox" id="chkAutoSpin" /> Orbit</label>
+              <label class="mini-check"><input type="checkbox" id="chkAudio" checked /> Buzzer</label>
+            </div>
+          </div>
+
+          <div class="canvas-wrap" id="canvasWrap">
+            <canvas id="canvas3d" aria-label="Interactive 3D SentinelDrone hardware model"></canvas>
+            <div class="vp-hint">Drag to orbit • Scroll to zoom • Click any 3D part to inspect</div>
+            <div class="vp-fps" id="fpsLbl">60 FPS</div>
+            <div class="alert-pill-3d" id="alert3dPill">▲ MOTION ALERT — ATRIUM</div>
+            <div class="hover-tip" id="hoverTip" hidden></div>
+          </div>
+        </div>
+
+        <!-- Bottom Strip: Motor PWM + Scope -->
+        <div class="bottom-strip">
+          <div class="strip-card">
+            <div class="card-head"><span>4-in-1 ESC MOTOR PWM (1000–2000 µs)</span><span class="tiny-meta">X-Quad Mixer</span></div>
+            <div class="pwm-bars">
+              <div class="pwm-row"><span>M1 FR</span><div class="pwm-track"><div class="pwm-fill" id="pwm-m1"></div></div><em id="pwm-v-m1">1000</em></div>
+              <div class="pwm-row"><span>M2 RR</span><div class="pwm-track"><div class="pwm-fill" id="pwm-m2"></div></div><em id="pwm-v-m2">1000</em></div>
+              <div class="pwm-row"><span>M3 RL</span><div class="pwm-track"><div class="pwm-fill" id="pwm-m3"></div></div><em id="pwm-v-m3">1000</em></div>
+              <div class="pwm-row"><span>M4 FL</span><div class="pwm-track"><div class="pwm-fill" id="pwm-m4"></div></div><em id="pwm-v-m4">1000</em></div>
+            </div>
+          </div>
+
+          <div class="strip-card">
+            <div class="card-head"><span>LIVE TELEMETRY TRACE</span><span class="tiny-meta" id="recCountLbl">0 samples</span></div>
+            <canvas id="scopeCanvas" width="380" height="78"></canvas>
+            <div class="scope-legend">
+              <span class="sl-bat">■ Bat %</span>
+              <span class="sl-alt">■ Alt (m)</span>
+              <span class="sl-lid">■ LiDAR min (m)</span>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Rail: Smartphone IoT Controller & Command Terminal -->
+      <aside class="right-rail">
+        <div class="phone-iot">
+          <div class="p-notch"></div>
+          <div class="p-topbar">
+            <span>192.168.4.1</span>
+            <span class="wifi-ok">● SentinelDrone-SD01</span>
+          </div>
+
+          <div class="iot-box">
+            <div class="card-head"><span>FLIGHT CONTROLLER</span><span id="armBadge" class="mini-chip">DISARMED</span></div>
+            <div class="ctrl-row2">
+              <button type="button" class="btn-arm" id="btnArm">ARM (/arm?v=1)</button>
+              <button type="button" class="btn-disarm" id="btnDisarm">DISARM</button>
+            </div>
+            <div class="ctrl-row2">
+              <button type="button" class="btn-mode active" id="btnAuto">AUTO PATROL</button>
+              <button type="button" class="btn-mode" id="btnManual">MANUAL MODE</button>
+            </div>
+            <button type="button" class="btn-rth" id="btnRth">⚡ Return to Charge (/rth)</button>
+          </div>
+
+          <div class="iot-box">
+            <div class="card-head"><span>VIRTUAL STICKS (/manual)</span><span class="tiny-meta">Or WASD/Arrows</span></div>
+            <div class="slider-grid">
+              <label><span>Roll <b id="valRoll">0°</b></span><input type="range" id="sldRoll" min="-18" max="18" value="0" step="1" /></label>
+              <label><span>Pitch <b id="valPitch">0°</b></span><input type="range" id="sldPitch" min="-18" max="18" value="0" step="1" /></label>
+              <label><span>Yaw <b id="valYaw">0°/s</b></span><input type="range" id="sldYaw" min="-60" max="60" value="0" step="2" /></label>
+              <label><span>Throttle <b id="valThr">0.45</b></span><input type="range" id="sldThr" min="0" max="1" value="0.45" step="0.02" /></label>
+            </div>
+          </div>
+
+          <div class="iot-box">
+            <div class="card-head"><span>GET /status (JSON)</span><button type="button" class="tiny-btn" id="btnCopyJson">Copy</button></div>
+            <pre class="json-view" id="jsonStatus">{}</pre>
+          </div>
+
+          <div class="iot-box term-box">
+            <div class="card-head"><span>IOT COMMAND CONSOLE</span><button type="button" class="tiny-btn" id="btnClearTerm">Clear</button></div>
+            <div class="term-log" id="termLog"></div>
+            <form class="term-form" id="termForm" autocomplete="off">
+              <span class="prompt">&gt;</span>
+              <input type="text" id="termInput" placeholder="help | arm | explode 80 | bat 18 | motion" />
+              <button type="submit">Send</button>
+            </form>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="drone_3d_lab.js"></script>
+</body>
+</html>

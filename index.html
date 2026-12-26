@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelDrone — Autonomous Surveillance Simulator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left / Main Simulation Stage -->
+    <main class="stage-panel">
+      <header class="stage-header">
+        <div class="brand-group">
+          <div class="brand-dot" id="headerStatusDot"></div>
+          <div>
+            <h1>SentinelDrone <span class="subtle-tag">2D Prototype Sim</span></h1>
+            <p class="subtitle">GPS-Denied Indoor Autonomous Surveillance • Optical Flow + 2D LiDAR</p>
+          </div>
+        </div>
+        <div class="header-badges">
+          <a href="hardware_lab.html" class="pill pill-nav" title="Open 2D Hardware &amp; Wiring Schematic Lab">2D Lab</a>
+          <a href="drone_3d_lab.html" class="pill pill-nav" title="Open interactive 3D Drone Hardware Twin">3D Lab →</a>
+          <span class="pill pill-denied" title="No satellite navigation used">
+            <span class="pill-dot"></span> GPS: DENIED
+          </span>
+          <span class="pill pill-slam">
+            LOCAL SLAM: LOCKED
+          </span>
+          <span class="pill pill-fps" id="fpsBadge">60 FPS</span>
+        </div>
+      </header>
+
+      <div class="canvas-wrapper" id="canvasWrapper">
+        <canvas id="simCanvas" aria-label="Autonomous drone surveillance simulator canvas"></canvas>
+
+        <!-- Red Alert Flash Overlay -->
+        <div class="alert-vignette" id="alertVignette" aria-hidden="true"></div>
+        <div class="alert-banner" id="alertBanner" role="alert" aria-live="assertive">
+          <span class="alert-icon">▲</span>
+          <span id="alertBannerText">MOVEMENT DETECTED — INTRUDER ALERT</span>
+          <span class="alert-sub" id="alertBannerZone">ZONE: ATRIUM</span>
+        </div>
+
+        <!-- Low Battery Overlay Banner -->
+        <div class="battery-banner" id="batteryBanner" aria-live="polite">
+          <span>⚡</span>
+          <span id="batteryBannerText">LOW BATTERY (&lt;20%) — RETURNING TO CHARGING DOCK</span>
+        </div>
+
+        <!-- Bottom Stage Legend & Quick Hint -->
+        <div class="stage-footer-overlay">
+          <div class="legend-items">
+            <span><i class="swatch swatch-dock"></i>Auto-Charging Dock</span>
+            <span><i class="swatch swatch-lidar"></i>LiDAR Rays</span>
+            <span><i class="swatch swatch-flow"></i>Optical Flow Anchors</span>
+            <span><i class="swatch swatch-fov"></i>Camera Cone (LoS)</span>
+            <span><i class="swatch swatch-intruder"></i>Intruder (Drag me)</span>
+          </div>
+          <div class="control-hint" id="controlHint">
+            Drag intruder • WASD/Arrows in Manual
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Smartphone-Style IoT Control Sidebar -->
+    <aside class="iot-sidebar" aria-label="IoT Drone Control App">
+      <div class="phone-frame">
+        <div class="phone-notch" aria-hidden="true"></div>
+
+        <!-- Phone Status Bar -->
+        <div class="phone-statusbar">
+          <span id="phoneClock">22:20</span>
+          <span class="phone-links">
+            <span class="link-badge">LOCAL Wi-Fi</span>
+            <span class="mini-bat">
+              <span class="mini-bat-fill" id="miniBatFill"></span>
+            </span>
+          </span>
+        </div>
+
+        <!-- Phone App Header -->
+        <div class="phone-app-header">
+          <div>
+            <div class="app-title">Sentinel IoT</div>
+            <div class="app-subtitle">Unit #SD-01 • Indoor Link</div>
+          </div>
+          <div class="state-chip" id="stateChip" data-state="PATROL">PATROLLING</div>
+        </div>
+
+        <!-- Scrollable App Body -->
+        <div class="phone-body">
+          <!-- Battery & Telemetry Card -->
+          <section class="iot-card">
+            <div class="bat-row">
+              <span class="card-label">BATTERY PACK</span>
+              <span class="bat-percent" id="batteryText">100%</span>
+            </div>
+            <div class="bat-bar-track">
+              <div class="bat-bar-fill" id="batteryBarFill"></div>
+              <div class="bat-threshold-mark" title="Auto-return threshold: 20%"></div>
+            </div>
+            <div class="bat-meta">
+              <span id="batterySubText">Discharge active • Auto-RTH at 20%</span>
+              <button type="button" class="link-btn" id="lowBatDemoBtn" title="Drop battery to 22% to quickly test auto-charging">Test 22%</button>
+            </div>
+
+            <div class="telemetry-grid">
+              <div class="tel-box">
+                <span class="tel-label">LOCAL XY (m)</span>
+                <span class="tel-val" id="telPos">2.4, 2.2</span>
+              </div>
+              <div class="tel-box">
+                <span class="tel-label">CLEARANCE</span>
+                <span class="tel-val" id="telClearance">1.8 m</span>
+              </div>
+              <div class="tel-box">
+                <span class="tel-label">ZONE</span>
+                <span class="tel-val" id="telZone">DOCK</span>
+              </div>
+              <div class="tel-box">
+                <span class="tel-label">SENSOR</span>
+                <span class="tel-val tel-ok" id="telSensor">CLEAR</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Mode Toggle Card -->
+          <section class="iot-card">
+            <div class="card-label">FLIGHT MODE</div>
+            <div class="mode-toggle" role="tablist" aria-label="Drone flight mode">
+              <button type="button" class="mode-btn active" id="btnAutoMode" role="tab" aria-selected="true">
+                AUTO PATROL
+              </button>
+              <button type="button" class="mode-btn" id="btnManualMode" role="tab" aria-selected="false">
+                MANUAL CONTROL
+              </button>
+            </div>
+
+            <!-- Manual Controls Hint & Compact D-Pad -->
+            <div class="manual-pad" id="manualPad" hidden>
+              <div class="manual-pad-hint">Use <b>WASD</b> or <b>Arrow Keys</b> — or hold pad:</div>
+              <div class="dpad-grid">
+                <div></div>
+                <button type="button" class="dpad-btn" data-dir="up" aria-label="Move up">▲</button>
+                <div></div>
+                <button type="button" class="dpad-btn" data-dir="left" aria-label="Move left">◀</button>
+                <button type="button" class="dpad-btn" data-dir="down" aria-label="Move down">▼</button>
+                <button type="button" class="dpad-btn" data-dir="right" aria-label="Move right">▶</button>
+              </div>
+            </div>
+
+            <!-- Return to Charge CTA -->
+            <button type="button" class="rth-btn" id="btnReturnCharge">
+              <span class="rth-icon">⚡</span>
+              <span id="rthBtnLabel">Return to Charge</span>
+            </button>
+          </section>
+
+          <!-- Intruder & Sensor Controls Card -->
+          <section class="iot-card">
+            <div class="row-between">
+              <span class="card-label">INTRUDER &amp; ALARM</span>
+              <span class="count-badge" id="intruderCountBadge">1 Active</span>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="action-btn action-danger" id="btnSpawnIntruder">+ Spawn Intruder</button>
+              <button type="button" class="action-btn" id="btnClearIntruders">Clear</button>
+            </div>
+            <div class="toggle-row">
+              <label class="switch-label" for="chkSound">
+                <span>Buzzer Alarm Audio</span>
+                <input type="checkbox" id="chkSound" checked />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <label class="switch-label" for="chkShowPath">
+                <span>Show Planned Path</span>
+                <input type="checkbox" id="chkShowPath" checked />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <label class="switch-label" for="chkFastDrain">
+                <span>Demo Drain (2×)</span>
+                <input type="checkbox" id="chkFastDrain" />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </label>
+            </div>
+          </section>
+
+          <!-- Live Alert & Event Log -->
+          <section class="iot-card log-card">
+            <div class="row-between">
+              <span class="card-label">ALERT &amp; EVENT LOG</span>
+              <button type="button" class="link-btn" id="btnClearLog">Clear</button>
+            </div>
+            <ul class="event-log" id="eventLog" aria-live="polite"></ul>
+          </section>
+        </div>
+
+        <!-- Phone Home Indicator -->
+        <div class="phone-home-bar" aria-hidden="true"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
